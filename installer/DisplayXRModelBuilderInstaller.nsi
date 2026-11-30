@@ -63,8 +63,11 @@
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXRModelBuilder"
 
 Name "DisplayXR Model Builder (research preview) ${VERSION}"
-Icon "${__FILEDIR__}\assets\modelbuilder\modelbuilder.ico"
-UninstallIcon "${__FILEDIR__}\assets\modelbuilder\modelbuilder_uninstall.ico"
+; Icon paths are relative to this script: makensis runs from its directory (as the
+; relative !include and the INNER pass rely on). ${__FILEDIR__} doubles the directory
+; when the script is named by a relative path.
+Icon "assets\modelbuilder\modelbuilder.ico"
+UninstallIcon "assets\modelbuilder\modelbuilder_uninstall.ico"
 !ifdef INNER
 	OutFile "$%TEMP%\DisplayXRModelBuilder_inner.exe"
 	RequestExecutionLevel user

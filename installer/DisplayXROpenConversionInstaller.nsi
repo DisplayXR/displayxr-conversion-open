@@ -75,8 +75,11 @@
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXROpenConversion"
 
 Name "DisplayXR Open Conversion ${VERSION}"
-Icon "${__FILEDIR__}\assets\conversion\displayxr-conversion.ico"
-UninstallIcon "${__FILEDIR__}\assets\conversion\displayxr-conversion_uninstall.ico"
+; Icon paths are relative to this script: makensis runs from its directory (as the
+; relative !include and the INNER pass rely on). ${__FILEDIR__} doubles the directory
+; when the script is named by a relative path.
+Icon "assets\conversion\displayxr-conversion.ico"
+UninstallIcon "assets\conversion\displayxr-conversion_uninstall.ico"
 !ifdef INNER
 	OutFile "$%TEMP%\DisplayXROpenConversion_inner.exe"
 	RequestExecutionLevel user
@@ -147,7 +150,7 @@ Section "Open Conversion provider"
 	SetOutPath "$INSTDIR"
 	File /r "${DIST_DIR}\*.*"
 	; Apps & Features icon: the provider DLL carries no icon resource.
-	File "/oname=displayxr-conversion.ico" "${__FILEDIR__}\assets\conversion\displayxr-conversion.ico"
+	File "/oname=displayxr-conversion.ico" "assets\conversion\displayxr-conversion.ico"
 !ifdef USE_PRESIGNED_UNINST
 	File "/oname=Uninstall.exe" "$%TEMP%\OpenConversion_Uninstall.exe"
 !else
