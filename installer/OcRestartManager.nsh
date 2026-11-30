@@ -76,7 +76,16 @@ Function ${UN}OcRmCloseHost
 	IntOp $7 ${OC_RM_PROCESS_INFO_SIZE} * ${OC_RM_MAX_HOLDERS}
 	System::Alloc $7
 	Pop $6
-	System::Call 'rstrtmgr::RmGetList(i $OcRmSession, *i .r1, *i ${OC_RM_MAX_HOLDERS} .r2, p r6, *i .r8) i .r0'
+	; pnProcInfo is in/out: its own 4-byte cell, read back explicitly. (`*i 16 .r2` never wrote
+	; $2 back, so the loop below ran on whatever $2 held -- the session key, read as a number --
+	; and walked off the end of the array: an access violation in System.dll, or a garbage holder.)
+	System::Call '*(i ${OC_RM_MAX_HOLDERS}) p .r9'
+	System::Call 'rstrtmgr::RmGetList(i $OcRmSession, *i .r1, p r9, p r6, *i .r8) i .r0'
+	System::Call '*$9(i .r2)'
+	System::Free $9
+	${If} $2 > ${OC_RM_MAX_HOLDERS}
+		StrCpy $2 ${OC_RM_MAX_HOLDERS}
+	${EndIf}
 	${If} $0 != 0
 		DetailPrint "Restart Manager: could not list the holders (error $0)"
 		System::Free $6
