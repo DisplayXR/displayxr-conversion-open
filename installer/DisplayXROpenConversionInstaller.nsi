@@ -92,8 +92,12 @@ AllowSkipFiles off
 
 !include "x64.nsh"
 !include "LogicLib.nsh"
+!include "OcRestartManager.nsh"
 
 Var MaintMutex
+
+!insertmacro OC_RM_FUNCTIONS ""
+!insertmacro OC_RM_FUNCTIONS "un."
 
 Function .onInit
 !ifdef INNER
@@ -121,6 +125,7 @@ Function .onInstSuccess
 FunctionEnd
 
 Function .onInstFailed
+	Call OcRmEnd
 	${If} $MaintMutex != 0
 		System::Call 'kernel32::CloseHandle(p $MaintMutex)'
 	${EndIf}
@@ -134,6 +139,9 @@ UninstPage instfiles
 Section "Open Conversion provider"
 	SectionIn RO
 	SetRegView 64
+	; Spec 3.8 steps 2-3: close the conversion host that still maps the provider (an upgrade
+	; with the service running), so the File below does not hit a locked DLL.
+	Call OcRmCloseHost
 	SetOutPath "$INSTDIR"
 	File /r "${DIST_DIR}\*.*"
 !ifdef USE_PRESIGNED_UNINST
@@ -165,6 +173,8 @@ Section "Open Conversion provider"
 	; the service never re-describes a row whose binary it would refuse.
 	!insertmacro DXR_ALLOWLIST_WRITE
 	WriteRegStr   HKLM "${ROW}" "Version"         "${VERSION}"
+	; Spec 3.8 step 5 (the row is complete); the mutex goes in .onInstSuccess.
+	Call OcRmEnd
 
 	WriteRegStr HKLM "Software\DisplayXR\Plugins\OpenConversion" "InstallPath" "$INSTDIR"
 	WriteRegStr HKLM "Software\DisplayXR\Plugins\OpenConversion" "Version" "${VERSION}"
@@ -188,6 +198,7 @@ FunctionEnd
 Section "Uninstall"
 	SetRegView 64
 	; Only this provider row and files. The runtime model store is never touched.
+	Call un.OcRmCloseHost
 	DeleteRegKey HKLM "${ROW}"
 	; ADR-054 N4b: only the allowlist row this installer wrote; rows other installers or
 	; register_dev_plugin.bat wrote are left alone.
@@ -204,6 +215,7 @@ Section "Uninstall"
 	Delete "$INSTDIR\Uninstall.exe"
 	RMDir "$INSTDIR"
 	DeleteRegKey /ifempty HKLM "Software\DisplayXR\Plugins"
+	Call un.OcRmEnd
 	${If} $MaintMutex != 0
 		System::Call 'kernel32::CloseHandle(p $MaintMutex)'
 	${EndIf}
