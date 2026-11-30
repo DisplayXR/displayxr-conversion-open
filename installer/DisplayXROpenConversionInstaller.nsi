@@ -75,6 +75,8 @@
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXROpenConversion"
 
 Name "DisplayXR Open Conversion ${VERSION}"
+Icon "${__FILEDIR__}\assets\conversion\displayxr-conversion.ico"
+UninstallIcon "${__FILEDIR__}\assets\conversion\displayxr-conversion_uninstall.ico"
 !ifdef INNER
 	OutFile "$%TEMP%\DisplayXROpenConversion_inner.exe"
 	RequestExecutionLevel user
@@ -144,6 +146,8 @@ Section "Open Conversion provider"
 	Call OcRmCloseHost
 	SetOutPath "$INSTDIR"
 	File /r "${DIST_DIR}\*.*"
+	; Apps & Features icon: the provider DLL carries no icon resource.
+	File "/oname=displayxr-conversion.ico" "${__FILEDIR__}\assets\conversion\displayxr-conversion.ico"
 !ifdef USE_PRESIGNED_UNINST
 	File "/oname=Uninstall.exe" "$%TEMP%\OpenConversion_Uninstall.exe"
 !else
@@ -182,6 +186,7 @@ Section "Open Conversion provider"
 	WriteRegStr   HKLM "${UNINST}" "DisplayName"     "DisplayXR Open Conversion"
 	WriteRegStr   HKLM "${UNINST}" "DisplayVersion"  "${VERSION}"
 	WriteRegStr   HKLM "${UNINST}" "Publisher"       "DisplayXR"
+	WriteRegStr   HKLM "${UNINST}" "DisplayIcon"     "$INSTDIR\displayxr-conversion.ico"
 	WriteRegStr   HKLM "${UNINST}" "InstallLocation" "$INSTDIR"
 	WriteRegStr   HKLM "${UNINST}" "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""
 	WriteRegStr   HKLM "${UNINST}" "QuietUninstallString" "$\"$INSTDIR\Uninstall.exe$\" /S"
@@ -212,6 +217,7 @@ Section "Uninstall"
 	Delete "$INSTDIR\dxr-open-*.txt"
 	RMDir /r "$INSTDIR\openvino"
 	RMDir /r "$INSTDIR\licenses"
+	Delete "$INSTDIR\displayxr-conversion.ico"
 	Delete "$INSTDIR\Uninstall.exe"
 	RMDir "$INSTDIR"
 	DeleteRegKey /ifempty HKLM "Software\DisplayXR\Plugins"

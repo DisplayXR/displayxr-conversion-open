@@ -63,6 +63,8 @@
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXRModelBuilder"
 
 Name "DisplayXR Model Builder (research preview) ${VERSION}"
+Icon "${__FILEDIR__}\assets\modelbuilder\modelbuilder.ico"
+UninstallIcon "${__FILEDIR__}\assets\modelbuilder\modelbuilder_uninstall.ico"
 !ifdef INNER
 	OutFile "$%TEMP%\DisplayXRModelBuilder_inner.exe"
 	RequestExecutionLevel user
@@ -121,6 +123,8 @@ Section "Model builder"
 	WriteRegStr   HKLM "${UNINST}" "DisplayName"     "DisplayXR Model Builder (research preview)"
 	WriteRegStr   HKLM "${UNINST}" "DisplayVersion"  "${VERSION}"
 	WriteRegStr   HKLM "${UNINST}" "Publisher"       "DisplayXR"
+	; The exe carries the Model Builder icon (PyInstaller --icon, dxr-model-builder.spec).
+	WriteRegStr   HKLM "${UNINST}" "DisplayIcon"     "$INSTDIR\dxr-model-builder.exe"
 	WriteRegStr   HKLM "${UNINST}" "InstallLocation" "$INSTDIR"
 	WriteRegStr   HKLM "${UNINST}" "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""
 	WriteRegStr   HKLM "${UNINST}" "QuietUninstallString" "$\"$INSTDIR\Uninstall.exe$\" /S"

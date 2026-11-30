@@ -48,5 +48,6 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="dxr-model-builder",
-          console=True, upx=False)
+          console=True, upx=False,
+          icon=os.path.join(REPO, "installer", "assets", "modelbuilder", "modelbuilder.ico"))
 coll = COLLECT(exe, a.binaries, a.datas, name="dxr-model-builder", upx=False)

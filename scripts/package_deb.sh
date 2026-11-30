@@ -119,6 +119,14 @@ chmod 0644 "$MANIFEST"
 python3 -I -c 'import json,sys; json.load(open(sys.argv[1]))' "$MANIFEST" ||
 	{ echo "error: the manifest is not valid JSON" >&2; exit 1; }
 
+# --- Brand icon (hicolor) ---------------------------------------------------------------
+# A provider is not launched from a menu (no .desktop), but package managers and software
+# centres show the hicolor icon for the package.
+for icon in "$ROOT"/packaging/linux/hicolor/*/apps/displayxr-conversion-open.png; do
+	size="$(basename "$(dirname "$(dirname "$icon")")")"
+	install -D -m 0644 "$icon" "$STAGE/usr/share/icons/hicolor/$size/apps/displayxr-conversion-open.png"
+done
+
 # --- Depends: one .deb for Ubuntu 22.04, 24.04 and 26.04 --------------------------------
 # The runtime's #1656 rules, as in its own package and the other component .debs:
 #  1. The glibc / libstdc++ floor is the build host's, so the package is built on the oldest
