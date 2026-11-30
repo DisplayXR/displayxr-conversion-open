@@ -1830,13 +1830,19 @@ oc_warm(struct xrt_conversion_plugin_instance *inst, uint32_t cap_id, bool (*is_
 	}
 	if (is_splats(c)) {
 		// The store may have changed since the pick (a local build finished, a blob
-		// was pruned): pick again, and re-describe if the model changes. A loaded
-		// session of the old model is dropped and the new one warms below.
+		// was pruned): rank the backend and pick the model again, and re-describe if
+		// either changes. A loaded session of the old model is dropped and the new one
+		// warms below. The backend is re-ranked, not kept: a pick made while the store
+		// was empty can bind a model with no DirectML variant (int4) and so move the
+		// cap to the CPU, and re-picking on that CPU binding can never choose the
+		// DirectML-only fp16 model a later local build adds (it stayed on the absent
+		// int4 until the service restarted).
 		refresh_splat_presence(p);
 		oc_lock(&p->lock);
 		const struct oc_pack_model *before = c->model;
-		bind_cap_locked(p, c, c->ep);
-		const bool changed = c->model != before;
+		const enum oc_ep ep_before = c->ep;
+		bind_cap_locked(p, c, p->ort != NULL ? rank_splat_locked(p, c) : c->ep);
+		const bool changed = c->model != before || c->ep != ep_before;
 		if (changed) {
 			p->generation++;
 		}
