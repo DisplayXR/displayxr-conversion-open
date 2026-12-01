@@ -2,7 +2,7 @@
     "file_format_version": "1.0",
     "plugin": {
         "id":           "open-conversion",
-        "display_name": "DisplayXR Open Conversion",
+        "display_name": "DXR Open Conversion",
         "vendor":       "DisplayXR",
         "version":      "0.1.0",
         "binary_path":  "/absolute/path/to/DisplayXR-OpenConversion.so",

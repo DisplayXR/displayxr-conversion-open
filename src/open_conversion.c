@@ -2929,7 +2929,7 @@ oc_describe_settings(const struct xrt_component_setting_desc **out_descs)
 static struct xrt_conversion_plugin_iface g_iface = {
     .struct_size = (uint32_t)sizeof(struct xrt_conversion_plugin_iface),
     .id = OC_ID,
-    .display_name = "DisplayXR Open Conversion",
+    .display_name = "DXR Open Conversion",
     .vendor = "DisplayXR",
     .version = OC_VERSION,
     .get_provider_status = oc_get_provider_status,
