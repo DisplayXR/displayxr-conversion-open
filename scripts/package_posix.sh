@@ -46,7 +46,7 @@ cat > "$tmp" <<JSON
     "file_format_version": "1.0",
     "plugin": {
         "id":           "open-conversion",
-        "display_name": "DisplayXR Open Conversion",
+        "display_name": "DXR Open Conversion",
         "vendor":       "DisplayXR",
         "version":      "$ver",
         "binary_path":  "$dest/DisplayXR-OpenConversion.so",

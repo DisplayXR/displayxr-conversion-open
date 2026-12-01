@@ -74,7 +74,7 @@
 !define ROW "Software\DisplayXR\ConversionProviders\${PROVIDER_ID}"
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXROpenConversion"
 
-Name "DisplayXR Open Conversion ${VERSION}"
+Name "DXR Open Conversion ${VERSION}"
 ; Icon paths are relative to this script: makensis runs from its directory (as the
 ; relative !include and the INNER pass rely on). ${__FILEDIR__} doubles the directory
 ; when the script is named by a relative path.
@@ -159,7 +159,7 @@ Section "Open Conversion provider"
 
 	; The row. Values first, Version LAST (the "row complete" marker).
 	WriteRegStr   HKLM "${ROW}" "Binary"          "$INSTDIR\DisplayXR-OpenConversion.dll"
-	WriteRegStr   HKLM "${ROW}" "DisplayName"     "DisplayXR Open Conversion"
+	WriteRegStr   HKLM "${ROW}" "DisplayName"     "DXR Open Conversion"
 	WriteRegStr   HKLM "${ROW}" "Vendor"          "DisplayXR"
 	WriteRegStr   HKLM "${ROW}" "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""
 	WriteRegDWORD HKLM "${ROW}" "ProbeOrder"      200
@@ -186,7 +186,7 @@ Section "Open Conversion provider"
 	WriteRegStr HKLM "Software\DisplayXR\Plugins\OpenConversion" "InstallPath" "$INSTDIR"
 	WriteRegStr HKLM "Software\DisplayXR\Plugins\OpenConversion" "Version" "${VERSION}"
 
-	WriteRegStr   HKLM "${UNINST}" "DisplayName"     "DisplayXR Open Conversion"
+	WriteRegStr   HKLM "${UNINST}" "DisplayName"     "DXR Open Conversion"
 	WriteRegStr   HKLM "${UNINST}" "DisplayVersion"  "${VERSION}"
 	WriteRegStr   HKLM "${UNINST}" "Publisher"       "DisplayXR"
 	WriteRegStr   HKLM "${UNINST}" "DisplayIcon"     "$INSTDIR\displayxr-conversion.ico"

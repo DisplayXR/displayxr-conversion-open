@@ -106,7 +106,7 @@ cat > "$MANIFEST" <<JSON
     "file_format_version": "1.0",
     "plugin": {
         "id":           "open-conversion",
-        "display_name": "DisplayXR Open Conversion",
+        "display_name": "DXR Open Conversion",
         "vendor":       "DisplayXR",
         "version":      "$VERSION",
         "binary_path":  "$DEST/$SO_NAME",
@@ -230,7 +230,7 @@ INSTALLED_KB="$(du -sk "$STAGE/usr" | cut -f1)"
 	echo "Maintainer: The DisplayXR Project <noreply@displayxr.dev>"
 	echo "Homepage: https://github.com/DisplayXR/displayxr-conversion-open"
 	cat <<'EOF_DESC'
-Description: DisplayXR open-model conversion provider (2D to 3D)
+Description: DXR Open Conversion - open-model 2D-to-3D conversion provider
  The conversion provider every DisplayXR install gets without a vendor module:
  depth from open models through the bundled ONNX Runtime (CPU), and photo to
  3D Gaussian splats through the bundled OpenVINO (Intel GPU or CPU) when a pack

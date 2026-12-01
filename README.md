@@ -127,7 +127,7 @@ displayxr-cli conv models fetch dxr-open-sharp --model sharp-int4-1536 --accept-
 ```
 
 The runtime's model store downloads the official checkpoint, verifies it, and runs
-`dxr-model-builder` (DisplayXR Model Builder, a signed, frozen build of `export_sharp.py`
+`dxr-model-builder` (DXR Model Builder, a signed, frozen build of `export_sharp.py`
 with every pinned dependency inside it, so it needs no Python and no git), which writes exactly
 the bytes the pack pins; the store then checks each file's SHA-256 before storing it. The
 builder is installed by `DisplayXRModelBuilderSetup-<version>.exe` (it writes
