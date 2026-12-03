@@ -56,7 +56,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
-          cmake "-DBIN_DIR=$PWD\build\mb\dist\dxr-model-builder" "-DFILES=dxr-model-builder.exe" "-DVERSION=0.0.0-ci" "-DOUT=$PWD\build\MbAllowlist.nsh" -P installer\gen_allowlist_nsh.cmake
+          cmake "-DBIN_DIR=$PWD\build\mb\dist\dxr-model-builder" "-DFILES=dxr-model-builder.exe" "-DLABEL=DisplayXR Model Builder installer" "-DVERSION=0.0.0-ci" "-DOUT=$PWD\build\MbAllowlist.nsh" -P installer\gen_allowlist_nsh.cmake
           if ($LASTEXITCODE -ne 0) { throw "gen_allowlist_nsh failed" }
           New-Item -ItemType Directory -Force out | Out-Null
           & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /V2 "/DVERSION=0.0.0-ci" "/DDIST_DIR=$PWD\build\mb\dist\dxr-model-builder" "/DOUTPUT_DIR=$PWD\out" "/DALLOWLIST_NSH=$PWD\build\MbAllowlist.nsh" installer\DisplayXRModelBuilderInstaller.nsi

@@ -20,7 +20,15 @@
 # are loaded by the provider itself, not by the runtime's component loader.
 #
 # Invoked by the release workflow before makensis:
-#   cmake -DBIN_DIR=<dist> -DVERSION=<x.y.z> -DOUT=<Allowlist.nsh> -P installer/gen_allowlist_nsh.cmake
+#   cmake -DBIN_DIR=<dist> -DVERSION=<x.y.z> -DOUT=<Allowlist.nsh> [-DLABEL=<installer name>]
+#         -P installer/gen_allowlist_nsh.cmake
+#
+# Each row's data is "<file> (<LABEL> <VERSION>)". Writing a row first deletes every row
+# whose data starts with "<file> (": an upgrade installs over the old version without running
+# its uninstaller, so without that sweep each release left its predecessor's digest behind
+# for good. The uninstaller runs the same sweep, so it also clears rows an earlier version
+# left. The sweep uses LogicLib, which the including .nsi must !include before it inserts
+# the macros.
 
 if(NOT DEFINED BIN_DIR OR NOT DEFINED OUT)
 	message(FATAL_ERROR "gen_allowlist_nsh.cmake: BIN_DIR and OUT are required")
@@ -28,6 +36,33 @@ endif()
 if(NOT DEFINED VERSION)
 	set(VERSION "dev")
 endif()
+if(NOT DEFINED LABEL)
+	set(LABEL "DisplayXR Open Conversion installer")
+endif()
+
+# NSIS: delete every allowlist row whose data starts with "<name> (", whatever its version.
+# Deleting a value renumbers the rest, so the index advances only past a value that is kept.
+# `\${` keeps CMake from expanding LogicLib's ${Do} / ${If} / ${|}.
+function(_sweep_nsh name out_var)
+	set(_prefix "${name} (")
+	string(LENGTH "${_prefix}" _len)
+	set(_k "Software\\DisplayXR\\Trust\\Allowlist")
+	set(_s "")
+	string(APPEND _s
+		"\tStrCpy $R1 0\n"
+		"\t\${Do}\n"
+		"\t\tEnumRegValue $R2 HKLM \"${_k}\" $R1\n"
+		"\t\t\${IfThen} $R2 == \"\" \${|} \${ExitDo} \${|}\n"
+		"\t\tReadRegStr $R3 HKLM \"${_k}\" $R2\n"
+		"\t\tStrCpy $R3 $R3 ${_len}\n"
+		"\t\t\${If} $R3 == \"${_prefix}\"\n"
+		"\t\t\tDeleteRegValue HKLM \"${_k}\" $R2\n"
+		"\t\t\${Else}\n"
+		"\t\t\tIntOp $R1 $R1 + 1\n"
+		"\t\t\${EndIf}\n"
+		"\t\${Loop}\n")
+	set(${out_var} "${_s}" PARENT_SCOPE)
+endfunction()
 
 # The one runtime-loaded binary in the `cmake --install` tree (DIST_DIR), or -DFILES=<a;b>
 # (names under BIN_DIR): the model builder installer passes dxr-model-builder.exe, the one
@@ -51,9 +86,12 @@ foreach(_dll IN LISTS _shipped_plugins)
 	endif()
 	file(SHA256 "${_dll}" _hex)
 	get_filename_component(_name "${_dll}" NAME)
+	_sweep_nsh("${_name}" _sweep)
 	string(APPEND _write
-		"\tWriteRegStr HKLM \"Software\\DisplayXR\\Trust\\Allowlist\" \"${_hex}\" \"${_name} (DisplayXR Open Conversion installer ${VERSION})\"\n")
+		"${_sweep}"
+		"\tWriteRegStr HKLM \"Software\\DisplayXR\\Trust\\Allowlist\" \"${_hex}\" \"${_name} (${LABEL} ${VERSION})\"\n")
 	string(APPEND _remove
+		"${_sweep}"
 		"\tDeleteRegValue HKLM \"Software\\DisplayXR\\Trust\\Allowlist\" \"${_hex}\"\n")
 	message(STATUS "allowlist: ${_name} sha256=${_hex}")
 endforeach()
