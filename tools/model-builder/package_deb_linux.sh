@@ -38,12 +38,12 @@ cat > "$stage/usr/share/displayxr/model-builders/$tool_id.json" <<JSON
     "id": "$tool_id",
     "version": "$debver",
     "binary": "$bin",
-    "display_name": "DisplayXR Model Builder (research preview)"
+    "display_name": "DXR Model Builder (research preview)"
 }
 JSON
 
 cat > "$stage/usr/share/doc/$pkg/copyright" <<'TXT'
-DisplayXR Model Builder (dxr-model-builder), research preview.
+DXR Model Builder (dxr-model-builder), research preview.
 Source: https://github.com/DisplayXR/displayxr-conversion-open (tools/model-builder)
 
 The builder's own code: BSL-1.0, Copyright 2026, The DisplayXR Project.
@@ -72,7 +72,7 @@ Installed-Size: $size
 Depends: $depends
 Enhances: displayxr-runtime
 Homepage: https://github.com/DisplayXR/displayxr-conversion-open
-Description: DisplayXR Model Builder (research preview, non-commercial models)
+Description: DXR Model Builder (research preview, non-commercial models)
  Builds research-only 2D-to-3D models (Apple's SHARP) on this machine from the
  official upstream checkpoint, for the DisplayXR runtime's model store
  ("displayxr-cli conv models fetch <pack> --model <name>", the Dashboard's Build
