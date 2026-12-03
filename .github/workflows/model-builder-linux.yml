@@ -6,7 +6,8 @@
 # checks the model store relies on (spec 5.6.2), package the .deb, and reproduce the int4 pin
 # (the cheapest variant: ~0.6 GB out, ~8 GB peak memory) from the official checkpoint with the
 # frozen binary, run the way the store runs it. full and fp16 are reproduced on a dev box before
-# a builder release (README); nothing built here is uploaded (no weights, no derived file).
+# a builder release (README). The only upload is the builder's own .deb, as a 7-day artifact
+# for testing on a Linux box; no weights and no file made from them are ever uploaded.
 #
 # Only when the builder or what it pins changes, or on demand: each int4 run downloads the
 # 2.8 GB checkpoint from its official source.
@@ -57,6 +58,13 @@ jobs:
           tools/model-builder/package_deb_linux.sh build/mb/dist/dxr-model-builder "$v" out
           dpkg-deb --info out/*.deb
           dpkg-deb --contents out/*.deb | grep -E 'model-builders/|/dxr-model-builder$'
+      - name: Upload the .deb (test artifact, the builder only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: displayxr-model-builder-deb
+          path: out/displayxr-model-builder_*_amd64.deb
+          retention-days: 7
+          if-no-files-found: error
       - name: Reproduce the int4 pin (frozen binary, the store's environment)
         run: |
           df -h . ; free -m
