@@ -26,7 +26,7 @@ import threading
 import time
 
 TOOL_ID = "open-model-builder"
-TOOL_VERSION = "1.1.1"
+TOOL_VERSION = "1.2.0"
 
 EXIT = {"ok": 0, "internal": 1, "usage": 2, "license": 10, "download": 11, "source-mismatch": 12,
         "output-mismatch": 13, "memory": 14, "disk": 15, "unsupported": 16, "cancelled": 17}
