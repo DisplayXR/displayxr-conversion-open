@@ -479,8 +479,12 @@ oc_session_create(struct oc_ort *ort,
 			goto fail;
 		}
 		TRY(dml->SessionOptionsAppendExecutionProvider_DML(opts, epc->dml_device));
-		TRY(api->CreateMemoryInfo("DML", OrtDeviceAllocator, epc->dml_device, OrtMemTypeDefault,
-		                          &s->device_mem));
+		// Device id 0, not dml_device: the DirectML EP registers its allocator as
+		// device 0 whichever adapter the session runs on (the adapter is chosen by
+		// the append above). With the adapter's DXGI index here, a session on any
+		// adapter but 0 fails its first temporal run with "Failed to find allocator
+		// for device", and depth-video falls back to the CPU (issue #24).
+		TRY(api->CreateMemoryInfo("DML", OrtDeviceAllocator, 0, OrtMemTypeDefault, &s->device_mem));
 #else
 		snprintf(err, err_size, "DirectML is Windows-only");
 		goto fail;
