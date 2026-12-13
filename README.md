@@ -116,7 +116,7 @@ licence, `apple-amlr`), and the licence follows every derivative, so this reposi
 ships, mirrors or links a weight file. The pack has no download URL; you build the blobs
 yourself from the official checkpoint, on your own machine.
 
-**With the model builder (research preview).** In the DisplayXR Dashboard's 2D-to-3D models
+**With the model builder.** In the DisplayXR Dashboard's 2D-to-3D models
 section, each SHARP model has a row badged *Research preview (non-commercial)*: get the
 builder from the Catalog, read Apple's licence in the row, tick it, and press Build. The same
 from a terminal:

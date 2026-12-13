@@ -1,4 +1,4 @@
-; DisplayXR open model builder installer (research preview)
+; DisplayXR open model builder installer
 ; Copyright 2026, The DisplayXR Project
 ; SPDX-License-Identifier: BSL-1.0
 ;
@@ -93,7 +93,7 @@
 !define ROW "Software\DisplayXR\ModelBuilders\${BUILDER_ID}"
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXRModelBuilder"
 
-Name "DXR Model Builder (research preview) ${VERSION}"
+Name "DXR Model Builder ${VERSION}"
 ; Icon paths are relative to this script: makensis runs from its directory (as the
 ; relative !include and the INNER pass rely on). ${__FILEDIR__} doubles the directory
 ; when the script is named by a relative path.
@@ -149,12 +149,12 @@ Section "Model builder"
 
 	; The row: Binary first, Version LAST (the "row complete" marker).
 	WriteRegStr HKLM "${ROW}" "Binary"          "$INSTDIR\dxr-model-builder.exe"
-	WriteRegStr HKLM "${ROW}" "DisplayName"     "DXR Model Builder (research preview)"
+	WriteRegStr HKLM "${ROW}" "DisplayName"     "DXR Model Builder"
 	WriteRegStr HKLM "${ROW}" "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""
 	!insertmacro DXR_ALLOWLIST_WRITE
 	WriteRegStr HKLM "${ROW}" "Version"         "${VERSION}"
 
-	WriteRegStr   HKLM "${UNINST}" "DisplayName"     "DXR Model Builder (research preview)"
+	WriteRegStr   HKLM "${UNINST}" "DisplayName"     "DXR Model Builder"
 	WriteRegStr   HKLM "${UNINST}" "DisplayVersion"  "${VERSION}"
 	WriteRegStr   HKLM "${UNINST}" "Publisher"       "DisplayXR"
 	; The exe carries the Model Builder icon (PyInstaller --icon, dxr-model-builder.spec).
