@@ -1,7 +1,7 @@
 # Copyright 2026, The DisplayXR Project
 # SPDX-License-Identifier: BSL-1.0
 #
-# The research-preview model builder on Linux x86_64 (tools/model-builder): freeze it in
+# The model builder on Linux x86_64 (tools/model-builder): freeze it in
 # ubuntu:22.04 (the glibc floor of the runtime's Linux packages, runtime #1656), run the contract
 # checks the model store relies on (spec 5.6.2), package the .deb, and reproduce the int4 pin
 # (the cheapest variant: ~0.6 GB out, ~8 GB peak memory) from the official checkpoint with the

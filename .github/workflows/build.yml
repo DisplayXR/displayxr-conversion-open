@@ -34,7 +34,7 @@ jobs:
       - name: Byte-compile the SHARP export script
         run: python3 -I -m py_compile scripts/export_sharp.py tools/model-builder/dxr_model_builder.py tools/model-builder/contract_test.py tools/model-builder/hash_check.py
 
-  # The research-preview model builder (tools/model-builder): freeze it from the pinned set,
+  # The model builder (tools/model-builder): freeze it from the pinned set,
   # then run the contract checks the runtime's model store relies on (spec 5.6.2: describe,
   # JSON events on stdout, exit codes, cancel) and build its installer. No checkpoint and no
   # model build here: the hash reproduction runs on a dev box before a builder release.

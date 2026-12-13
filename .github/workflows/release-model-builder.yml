@@ -1,7 +1,7 @@
 # Copyright 2026, The DisplayXR Project
 # SPDX-License-Identifier: BSL-1.0
 #
-# Tag-triggered release of the research-preview model builder: model-builder-vX.Y.Z ->
+# Tag-triggered release of the model builder: model-builder-vX.Y.Z ->
 # DisplayXRModelBuilderSetup-X.Y.Z.exe attached to its own GitHub Release (a separate version
 # line from the provider's vX.Y.Z). The tag must equal the builder's TOOL_VERSION
 # (tools/model-builder/dxr_model_builder.py), which the packs' local_build.tool.min_version
@@ -57,9 +57,9 @@ jobs:
         with:
           files: out/DisplayXRModelBuilderSetup-*.exe
           fail_on_unmatched_files: true
-          name: DisplayXR Model Builder ${{ env.VERSION }} (research preview)
+          name: DisplayXR Model Builder ${{ env.VERSION }}
           body: |
-            Research preview (non-commercial). Builds research-only models (Apple's SHARP) on your
+            Builds research-only, non-commercial models (Apple's SHARP) on your
             own machine from the official upstream checkpoint; DisplayXR hosts no weights and no
             file made from them. Installed from the DisplayXR Dashboard / Catalog; never part of a
             default install.
