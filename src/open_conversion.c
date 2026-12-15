@@ -1949,6 +1949,19 @@ resolve:
 			oc_sleep_ms(OC_POLL_MS);
 			continue;
 		}
+		if (known && loc.state == XRT_CONV_STATE_FAILED && !requested) {
+			// The store remembers a fetch that failed (offline, a blocked host)
+			// until someone asks again; a warm is that ask. Once per warm: a
+			// second failure inside this warm is reported below.
+			requested = true;
+			if (store_request(c->ref)) {
+				snprintf(why, sizeof(why), "%s: download requested again", m->name);
+				set_state(p, c, XRT_CONV_STATE_DOWNLOADING, XRT_CONV_FAIL_NONE, 0, -1.0f, why);
+				absent_since = 0;
+				oc_sleep_ms(OC_POLL_MS);
+				continue;
+			}
+		}
 		if (known && loc.state == XRT_CONV_STATE_FAILED) {
 			const uint32_t reason = loc.failure_reason != 0 ? loc.failure_reason : XRT_CONV_FAIL_MODEL;
 			snprintf(why, sizeof(why), "%s: the model store could not provide the model", m->name);

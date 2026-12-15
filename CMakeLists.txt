@@ -250,7 +250,13 @@ if(OPENCONV_BUILD_TESTS)
 		--store ${_stores}/mono --clean-store --chunk-ms 25 --expect-download --caps mono --set EP=cpu)
 	add_test(NAME download-ready-video COMMAND ${_host} ${_bin} --pack ${OPENCONV_PACK} --blob-base ${_base}
 		--store ${_stores}/video --clean-store --chunk-ms 25 --expect-download --caps video --frames 4 --set EP=cpu)
-	set_tests_properties(download-ready-mono download-ready-video PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+	# An offline store fails the first warm FAILED(NETWORK); the next warm asks the store again
+	# (once) and reaches READY in the same process -- no host restart needed.
+	add_test(NAME download-retry-after-network-failure COMMAND ${_host} ${_bin} --pack ${OPENCONV_PACK}
+		--blob-base ${_base} --store ${_stores}/retry --clean-store --fail-downloads 1 --expect-retry
+		--expect-download --chunk-ms 25 --caps mono --set EP=cpu)
+	set_tests_properties(download-ready-mono download-ready-video download-retry-after-network-failure
+		PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 	if(OPENCONV_TEST_GPU)
 		add_test(NAME default-ep COMMAND ${_host} ${_bin} --pack ${OPENCONV_PACK} --blob-base ${_base}
 			--store ${_stores}/gpu --frames 4)
