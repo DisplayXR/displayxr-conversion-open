@@ -16,6 +16,9 @@
  *       --clean-store          delete the pack's blobs and stamps from the store first
  *       --no-download          model_request refuses (download forbidden by policy)
  *       --chunk-ms N           delay per 4 MiB copied, so DOWNLOADING is observable
+ *       --fail-downloads N     the first N download attempts fail with FAILED(NETWORK) (an offline store)
+ *       --expect-retry         with --fail-downloads: the first warm of each cap ends FAILED(NETWORK); polling
+ *                              without a warm asks the store nothing; the next warm asks it exactly once more
  *       --verify-ms N          a stored blob reads INSTALLED until requested, then WARMING (verifying)
  *                              for N ms: the runtime's store re-hashes a stored blob once per process
  *       --expect-verify        the provider must report WARMING while the store verifies, then READY
@@ -274,6 +277,7 @@ static struct
 	bool no_download;
 	bool clean; //!< --clean-store: start from an empty store
 	uint32_t chunk_ms;
+	uint32_t fail_downloads; //!< --fail-downloads: attempts still to fail with NETWORK
 	uint32_t verify_ms; //!< --verify-ms
 	char root[384]; //!< short enough that root/blobs/<sha256>.ok fits xrt_conv_model_location::path
 	char blob_base[1024];
@@ -348,7 +352,13 @@ download_main(void *arg)
 	stamp_path(b, stamp, sizeof(stamp));
 	snprintf(part, sizeof(part), "%s.%u.part", dst, (unsigned)(oc_now_ms() & 0xffffu));
 	uint32_t reason = XRT_CONV_FAIL_NETWORK;
-	FILE *in = url_to_path(url, src_path, sizeof(src_path)) ? fopen_utf8(src_path, "rb") : NULL;
+	oc_lock(&g_store.lock);
+	const bool offline = g_store.fail_downloads > 0;
+	if (offline) {
+		g_store.fail_downloads--;
+	}
+	oc_unlock(&g_store.lock);
+	FILE *in = !offline && url_to_path(url, src_path, sizeof(src_path)) ? fopen_utf8(src_path, "rb") : NULL;
 	FILE *out = in != NULL ? fopen_utf8(part, "wb") : NULL;
 	bool ok = in != NULL && out != NULL;
 	if (ok) {
@@ -1876,7 +1886,7 @@ main(int argc, char **argv)
 {
 	const char *path = NULL, *expect = "ready", *expect_licence = NULL, *pack = NULL, *blob_base = NULL;
 	const char *store = NULL, *caps_sel = NULL, *expect_backend = NULL, *expect_model = NULL;
-	bool no_warm = false, expect_download = false, expect_verify = false;
+	bool no_warm = false, expect_download = false, expect_verify = false, expect_retry = false;
 	uint32_t warm_timeout_ms = 120000, frames = 3;
 	oc_mutex_init(&g_store.lock);
 	for (int i = 1; i < argc; i++) {
@@ -1907,6 +1917,10 @@ main(int argc, char **argv)
 			g_store.no_download = true;
 		} else if (strcmp(a, "--chunk-ms") == 0 && more) {
 			g_store.chunk_ms = (uint32_t)strtoul(argv[++i], NULL, 10);
+		} else if (strcmp(a, "--fail-downloads") == 0 && more) {
+			g_store.fail_downloads = (uint32_t)strtoul(argv[++i], NULL, 10);
+		} else if (strcmp(a, "--expect-retry") == 0) {
+			expect_retry = true;
 		} else if (strcmp(a, "--verify-ms") == 0 && more) {
 			g_store.verify_ms = (uint32_t)strtoul(argv[++i], NULL, 10);
 		} else if (strcmp(a, "--expect-verify") == 0) {
@@ -2188,6 +2202,41 @@ main(int argc, char **argv)
 		if (!cap_selected(caps_sel, caps[i].task) || caps[i].model_id[0] == '\0') {
 			continue;
 		}
+		uint32_t requests_before_retry = 0;
+		if (expect_retry) {
+			// The store is offline: the first warm fails FAILED(NETWORK), retryable.
+			r = iface->warm(inst, caps[i].cap_id, never_cancelled, NULL);
+			const uint64_t f0 = oc_now_ms();
+			for (;;) {
+				memset(&st, 0, sizeof(st));
+				st.struct_size = (uint32_t)sizeof(st);
+				(void)iface->get_state(inst, caps[i].cap_id, &st);
+				if ((st.state != XRT_CONV_STATE_WARMING && st.state != XRT_CONV_STATE_DOWNLOADING) ||
+				    oc_now_ms() - f0 > warm_timeout_ms) {
+					break;
+				}
+				oc_sleep_ms(20);
+			}
+			check(r != XRT_SUCCESS && st.state == XRT_CONV_STATE_FAILED &&
+			          st.failure_reason == XRT_CONV_FAIL_NETWORK && st.retryable != 0,
+			      "cap %u: an offline store fails the warm FAILED(NETWORK), retryable (%s, reason %u)",
+			      caps[i].cap_id, state_name(st.state), st.failure_reason);
+			// Polling without a warm asks the store nothing.
+			oc_lock(&g_store.lock);
+			const uint32_t polled_from = g_store.requests;
+			oc_unlock(&g_store.lock);
+			for (int k = 0; k < 10; k++) {
+				memset(&st, 0, sizeof(st));
+				st.struct_size = (uint32_t)sizeof(st);
+				(void)iface->get_state(inst, caps[i].cap_id, &st);
+				oc_sleep_ms(10);
+			}
+			oc_lock(&g_store.lock);
+			requests_before_retry = g_store.requests;
+			oc_unlock(&g_store.lock);
+			check(requests_before_retry == polled_from, "cap %u: polling the state asks the store nothing (%u -> %u)",
+			      caps[i].cap_id, polled_from, requests_before_retry);
+		}
 		g_watch.iface = iface;
 		g_watch.inst = inst;
 		g_watch.cap_id = caps[i].cap_id;
@@ -2231,6 +2280,15 @@ main(int argc, char **argv)
 		}
 		check(r == XRT_SUCCESS && st.state == XRT_CONV_STATE_READY, "cap %u READY after warm (%s)",
 		      caps[i].cap_id, state_name(st.state));
+		if (expect_retry) {
+			// The store's failed blob does not stay failed for the provider: the
+			// next warm asks again -- once (a download in flight is shared, not doubled).
+			oc_lock(&g_store.lock);
+			const uint32_t asked = g_store.requests - requests_before_retry;
+			oc_unlock(&g_store.lock);
+			check(asked == 1u, "cap %u: the warm after a failed download asks the store exactly once (%u)",
+			      caps[i].cap_id, asked);
+		}
 		if (expect_download) {
 			check((g_watch.seen & (1u << XRT_CONV_STATE_DOWNLOADING)) != 0,
 			      "cap %u reported DOWNLOADING while the host fetched (max progress %.2f)", caps[i].cap_id,
