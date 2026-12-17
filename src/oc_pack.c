@@ -283,7 +283,9 @@ oc_pack_default_model(const struct oc_pack *pack, const char *task, const char *
 			name = d->high;
 		}
 		const struct oc_pack_model *m = oc_pack_find(pack, name);
-		return m != NULL && strcmp(m->task, task) == 0 ? m : NULL;
+		// The key is "<task>" or "<task>@<execution provider>".
+		const size_t task_len = strcspn(task, "@");
+		return m != NULL && strlen(m->task) == task_len && strncmp(m->task, task, task_len) == 0 ? m : NULL;
 	}
 	return NULL;
 }

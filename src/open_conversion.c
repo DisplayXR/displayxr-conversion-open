@@ -495,13 +495,20 @@ has_session(const struct oc_cap *c)
 
 /*! The model `defaults[task][quality]` names, in the first pack that names one. */
 static const struct oc_pack_model *
-default_model(const struct oc_provider *p, const char *task, const struct oc_pack **out_pack)
+default_model(const struct oc_provider *p, const char *task, enum oc_ep ep, const struct oc_pack **out_pack)
 {
-	for (uint32_t i = 0; i < p->pack_count; i++) {
-		const struct oc_pack_model *m = oc_pack_default_model(p->packs[i], task, p->quality);
-		if (m != NULL) {
-			*out_pack = p->packs[i];
-			return m;
+	// "<task>@<ep>" first: a model made for one execution provider (a pack names one when the
+	// same network needs another graph there), then the task's own default.
+	char ep_task[64];
+	snprintf(ep_task, sizeof(ep_task), "%s@%s", task, ep_pack_name(ep));
+	const char *keys[2] = {ep_task, task};
+	for (uint32_t k = 0; k < 2; k++) {
+		for (uint32_t i = 0; i < p->pack_count; i++) {
+			const struct oc_pack_model *m = oc_pack_default_model(p->packs[i], keys[k], p->quality);
+			if (m != NULL) {
+				*out_pack = p->packs[i];
+				return m;
+			}
 		}
 	}
 	*out_pack = NULL;
@@ -675,7 +682,7 @@ bind_cap_locked(struct oc_provider *p, struct oc_cap *c, enum oc_ep ep)
 	}
 	const struct oc_pack *pk = NULL;
 	const struct oc_pack_model *m =
-	    is_splats(c) ? pick_splat_model_locked(p, c, ep, &pk) : default_model(p, c->task_name, &pk);
+	    is_splats(c) ? pick_splat_model_locked(p, c, ep, &pk) : default_model(p, c->task_name, ep, &pk);
 	const struct oc_pack_variant *v = NULL;
 	if (m != NULL) {
 		v = oc_pack_variant_for_ep(m, ep_pack_name(ep));

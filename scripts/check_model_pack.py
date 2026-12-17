@@ -286,12 +286,16 @@ def check_pack(path, args, rep):
         rep.fail(where, "defaults missing")
     else:
         for task, levels in defaults.items():
+            # "<task>" or "<task>@<ep>": the default on one execution provider only.
+            base, _, ep = task.partition("@")
             for q in ("low", "medium", "high"):
                 ref = levels.get(q) if isinstance(levels, dict) else None
                 if ref not in names:
                     rep.fail(where, f"defaults[{task}][{q}] = '{ref}' names no model")
-                elif names[ref].get("task") != task:
+                elif names[ref].get("task") != base:
                     rep.fail(where, f"defaults[{task}][{q}] = '{ref}' is a {names[ref].get('task')} model")
+                elif ep and not any(ep in (v.get("ep") or []) for v in names[ref].get("variants") or []):
+                    rep.fail(where, f"defaults[{task}][{q}] = '{ref}' has no {ep} variant")
     seen = {}
     for sha, size, fmt, name, _ in blobs:
         if sha in seen and seen[sha] != size:
