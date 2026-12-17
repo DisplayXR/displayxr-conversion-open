@@ -119,7 +119,8 @@ oc_pack_load(const char *path, struct oc_pack *out, char *err, size_t err_size);
 const struct oc_pack_model *
 oc_pack_find(const struct oc_pack *pack, const char *name);
 
-/*! The model `defaults[task][quality]` names ("low" / "medium" / "high"). */
+/*! The model `defaults[task][quality]` names ("low" / "medium" / "high"). @p task may be
+ *  "<task>@<ep>", the key of a default for one execution provider only. */
 const struct oc_pack_model *
 oc_pack_default_model(const struct oc_pack *pack, const char *task, const char *quality);
 

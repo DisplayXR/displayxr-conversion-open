@@ -46,12 +46,15 @@ provider per task, owns every thread, queue and policy, and calls this one for p
 
 `packs/dxr-open-default.models.json` is a schema-2 pack (discovery spec §5): every blob by
 sha256 + size, an SPDX licence and a `commercial` flag per model and per dependency, the pack's
-own `commercial` flag (the AND over its models), and `defaults` per task and quality.
+own `commercial` flag (the AND over its models), and `defaults` per task and quality
+(a key `<task>@<ep>` is the default on one execution provider only).
 
 | Model | Task | Blob sha256 | Size | Prefetch |
 |---|---|---|---|---|
 | `vda-small-stream-518x294` | depth-video | `71e3ae9e96606afe905eb2f4bab71700e7b9a5b6167bf9d145851720b452a949` | 57 803 548 | yes |
 | `vda-small-stream-364x210` | depth-video (low) | `2bcf27020b45bd25f3ed4e28b3fc328c33af934661c0ee2be73a427a30d4f184` | 57 506 238 | no |
+| `vda-small-coreml-518x294` | depth-video on Core ML | `db51cb27484fcd302eba5ccc901c98a3fa7204b7a5b9979dafe839dd111386e7` | 57 819 066 | no |
+| `vda-small-coreml-364x210` | depth-video (low) on Core ML | `c76b9097897e9efc5021ff5010cc0292a10d0495eef89170a5a16061a7405b3b` | 57 521 756 | no |
 | `da2-small` | depth-mono | `2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04` | 49 642 442 | yes |
 | `light-inpaint-v1-512x288` | aux:inpaint | `c1cd5b9ac2a37840efa135641f4f7e5824ee8f6b067472c0f5037d9b2e8be011` | 5 167 981 | yes |
 | `light-inpaint-v1-1024x576` | aux:inpaint (high) | `2af8952a4da6e8fde91da120329656ef885e16e159faa25b821902688658ad36` | 6 936 267 | no |
@@ -526,9 +529,9 @@ default pack lists `coreml` for the two video-depth models only. Measured on a d
 (16 GB, macOS 26.3), `--bench 100` after four checked frames, latency of one `stream_convert`
 (min / median), **on a shared machine under heavy unrelated load**: treat
 the minimum as the better estimate of a quiet machine, and the ratios rather than the absolutes
-(the experiment column ran at load 15 to 30).
+(the last column ran at load 15 to 30).
 
-| Model | CPU EP (4 threads) | Core ML EP (CPU + GPU) | Core ML, attention `Gather` rewritten (experiment) |
+| Model | CPU EP (4 threads) | Core ML EP (CPU + GPU) | Core ML, attention `Gather` rewritten (what Core ML now gets) |
 |---|---|---|---|
 | `vda-small-stream-518x294` | 384 / 760 ms | 141 / 266 ms | 79 / 95 ms (10.5 fps) |
 | `vda-small-stream-364x210` | 178 / 296 ms | 71 / 89 ms | 41 / 46 ms (21.8 fps) |
@@ -540,7 +543,7 @@ the minimum as the better estimate of a quiet machine, and the ratios rather tha
 | `vda-small-stream-364x210` | 0.5 s | 11 – 12 s | 62 – 67 s | 1.3 / 1.5 GB |
 | `da2-small` | 0.5 s | 5 – 16 s | 11 s | 0.5 / 2.6 GB |
 
-- **Why not the 20 – 40 ms class with the shipped blobs:** Core ML takes 783 of the video model's
+- **Why not the 20 – 40 ms class with the original blobs:** Core ML takes 783 of the video model's
   827 nodes but in 13 partitions. Each ViT block splits q / k / v with a `Gather` on a scalar
   index, which the Core ML EP rejects ("Gather does not support scalar 'indices'"), so every
   block returns to the CPU. Rewriting those 37 nodes as `Slice` + `Squeeze` (same maths) gives
@@ -571,7 +574,8 @@ the minimum as the better estimate of a quiet machine, and the ratios rather tha
 
 #### Follow-up: Core ML-friendly video-depth variants
 
-Prepared, **not published**: `scripts/rewrite_video_depth_coreml.py` rebuilds the two
+Published on the models repository's `blobs` release and used on Core ML only:
+`scripts/rewrite_video_depth_coreml.py` rebuilds the two
 video-depth blobs with every scalar-index `Gather` replaced by `Slice` + `Squeeze`. It reads the
 upstream blobs by sha256 from the pack, refuses any other bytes, changes nothing else (weights,
 tensor names, shapes, the temporal cache) and with `--check` proves on the CPU execution provider
@@ -585,15 +589,14 @@ python3 scripts/rewrite_video_depth_coreml.py packs/dxr-open-default.models.json
 
 | New model | From | Blob sha256 | Size |
 |---|---|---|---|
-| `vda-small-stream-coreml-518x294` 1.0.0 | `vda-small-stream-518x294` | `db51cb27484fcd302eba5ccc901c98a3fa7204b7a5b9979dafe839dd111386e7` | 57 819 066 |
-| `vda-small-stream-coreml-364x210` 1.0.0 | `vda-small-stream-364x210` | `c76b9097897e9efc5021ff5010cc0292a10d0495eef89170a5a16061a7405b3b` | 57 521 756 |
+| `vda-small-coreml-518x294` 1.0.0 | `vda-small-stream-518x294` | `db51cb27484fcd302eba5ccc901c98a3fa7204b7a5b9979dafe839dd111386e7` | 57 819 066 |
+| `vda-small-coreml-364x210` 1.0.0 | `vda-small-stream-364x210` | `c76b9097897e9efc5021ff5010cc0292a10d0495eef89170a5a16061a7405b3b` | 57 521 756 |
 
-Once the blobs are on the models repository's `blobs` release, the pack gains two entries, each a
-copy of its source model with the new `name`, `version` 1.0.0, `provenance.converted_by` naming
-the rewrite, and one variant `w16` with `ep` `["dml", "coreml", "cpu"]` and the blob above; and
-`defaults.depth-video` points at them (the graph is the same maths, so every execution provider
-can run it). The old entries stay, with `coreml` removed from their `ep`, so an older store keeps
-working. Run `check_model_pack.py --verify-blobs DIR` before merging.
+In the pack they are two more models whose only variant `w16` lists `ep` `["coreml"]`, never
+pre-fetched, and `defaults["depth-video@coreml"]` names them: a `defaults` key `<task>@<ep>` wins over
+`<task>` when the capability binds that execution provider. So only a Mac on Core ML downloads
+them; every other machine keeps its models, and a Mac that falls back to the CPU takes the
+original ones (downloading them then if they are not in the store).
 
 A further step, not prepared: the temporal cache is fp32 (`cache_dtype float32`, 160 MB at
 518 px) and Core ML copies it in and out of CPU memory every frame. An export with an fp16 cache
