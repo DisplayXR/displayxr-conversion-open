@@ -1,0 +1,39 @@
+#!/bin/bash
+# Copyright 2026, The DisplayXR Project
+# SPDX-License-Identifier: BSL-1.0
+#
+# postinstall: DXR Open Conversion (macOS .pkg). The .deb's postinst, on launchd.
+#
+# A running displayxr-service does not notice this package by itself: its manifest watch
+# polls the per-user directory only (runtime conversion-provider-discovery.md §3.8.1), and the
+# manifest lands in the system root. So restart the service, but only one that is RUNNING in
+# the console user's GUI domain: never start one (KeepAlive leaves the agent loaded after a
+# clean quit, and that quit is respected), never fail the install (always exit 0). The macOS
+# runtime package has no restart helper like the Linux displayxr-restart-service, so this is
+# the same launchctl logic the Leia SR plug-in's .pkg uses.
+
+TARGET_VOL="${3:-/}"
+AGENT_LABEL="com.displayxr.service"
+
+log() { echo "[open-conversion postinstall] $*"; }
+
+if [ "$TARGET_VOL" != "/" ]; then
+	log "installed to $TARGET_VOL (not the running system): no service restart"
+	exit 0
+fi
+console_user="$(stat -f%Su /dev/console 2>/dev/null || true)"
+if [ -z "$console_user" ] || [ "$console_user" = "root" ]; then
+	log "no console user: no service restart"
+	exit 0
+fi
+console_uid="$(id -u "$console_user" 2>/dev/null || true)"
+[ -n "$console_uid" ] || exit 0
+
+if launchctl print "gui/$console_uid/$AGENT_LABEL" 2>/dev/null | grep -q 'state = running'; then
+	log "restarting $AGENT_LABEL for $console_user so it lists the provider"
+	launchctl kickstart -k "gui/$console_uid/$AGENT_LABEL" 2>/dev/null ||
+		log "kickstart failed: restart the DisplayXR service (or log out and in) to use the provider"
+else
+	log "$AGENT_LABEL not running: nothing to restart (it finds the provider when it starts)"
+fi
+exit 0

@@ -685,7 +685,8 @@ environment, else `Settings\<KEY>` under the registry row (Windows) or the manif
 
 ## Releases and installing
 
-A `vX.Y.Z` tag builds and attaches the packages below. CI builds them unsigned; the Windows
+A `vX.Y.Z` tag builds and attaches the packages below. CI builds the Windows and Linux packages
+unsigned and signs the macOS `.pkg` itself (below); the Windows
 installer on the release is then replaced by a signed build of the same tag from the DisplayXR
 signing provider (`/dxr-release open-conversion`, the runtime's
 `docs/specs/runtime/release-signing.md`): the provider DLL, the uninstaller and the installer
@@ -739,6 +740,41 @@ signed before packaging); without it the build is unsigned, as CI's is.
   service is a user unit), wherever the provider is installed. A per-user manifest with the same
   id (the tarball's `install.sh`) shadows the system one; run the tarball's `uninstall.sh` when
   moving to the package.
+- `DisplayXROpenConversion-<version>.pkg` (macOS on Apple silicon, Core ML + CPU; macOS 14 or
+  later, the pinned ONNX Runtime's floor, read back from the binaries): the payload goes to
+  `/Library/Application Support/DisplayXR/lib/displayxr/plugins/open-conversion/` (with an
+  `uninstall.sh`), the manifest (`200-open-conversion-conversion-provider.json`, absolute
+  `binary_path`, `packs` = every pack shipped) to `/Library/Application Support/DisplayXR/DisplayProcessors/`,
+  the runtime's system manifest root on macOS. All root-owned, nothing group / world-writable, so
+  the runtime classifies the provider `platform-trusted`; same subdirectory reason as the `.deb`.
+  Built by `scripts/package_macos.sh` (Release, arm64, deployment target 14.0); every Mach-O is
+  signed with the DisplayXR Developer ID (hardened runtime + secure timestamp), the package is
+  productsigned, notarized and stapled by `scripts/macos_sign_notarize.sh` (a verbatim copy of the
+  runtime's) with the DisplayXR org secrets, and a tag whose macOS job cannot sign fails rather
+  than ship an unsigned `.pkg` (Gatekeeper refuses it, and the runtime's hardened
+  `displayxr-conversion-host` refuses dylibs that are not signed by the same team). PRs build the
+  same package unsigned (`build.yml`). The `preinstall` refuses only an installed runtime older
+  than `OPENCONV_MIN_RUNTIME_VERSION` (the `.deb`'s floor; no runtime installed yet, or a dev
+  runtime, installs). A running `displayxr-service` does not notice a manifest in the system root
+  by itself (its manifest watch polls the per-user directory only, discovery spec §3.8.1; checked:
+  it did not list the provider 60 s after the files were placed by hand), so the `postinstall`
+  restarts the `com.displayxr.service` agent in the console user's GUI domain **only if it is
+  running** (`launchctl kickstart -k`), never starts one, and always exits 0. No model weights;
+  the model store downloads on first use (on Core ML the `depth-video@coreml` default,
+  `vda-small-coreml-518x294`, 58 MB). Uninstall:
+  `sudo "/Library/Application Support/DisplayXR/lib/displayxr/plugins/open-conversion/uninstall.sh"`
+  (removes this provider's manifest, files and package receipt, restarts a running service; the
+  model store is left alone). To build and sign one locally:
+  ```
+  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DOPENCONV_BUILD_TESTS=OFF \
+    -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
+  cmake --build build && cmake --install build --prefix dist
+  DXR_MACOS_APP_IDENTITY="Developer ID Application: <Org> (<TEAM>)" \
+  DXR_MACOS_INSTALLER_IDENTITY="Developer ID Installer: <Org> (<TEAM>)" \
+  DXR_NOTARY_PROFILE=<notarytool profile> scripts/package_macos.sh dist <version> out
+  scripts/macos_sign_notarize.sh verify-pkg out/DisplayXROpenConversion-<version>.pkg
+  ```
+  Without the identities the `.pkg` is unsigned (ad-hoc signed dylibs), for a dev box only.
 - No package carries a splat model's weights; the Windows installer lists the splat pack in
   `Packs` when the build ships it.
 
