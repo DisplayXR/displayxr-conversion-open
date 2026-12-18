@@ -2,11 +2,15 @@
 # SPDX-License-Identifier: BSL-1.0
 #
 # Tag-triggered release: vX.Y.Z -> Windows NSIS installer + Linux tarball (per-user) + Linux .deb
-# (system-wide) attached to the GitHub Release. Builds here are unsigned; signed releases come from the signing provider
-# (the runtime's docs/specs/runtime/release-signing.md, driven by `/dxr-release
+# (system-wide) + macOS .pkg (Apple silicon, system-wide) attached to the GitHub Release. The
+# Windows and Linux builds here are unsigned; signed Windows releases come from the signing
+# provider (the runtime's docs/specs/runtime/release-signing.md, driven by `/dxr-release
 # open-conversion`), which rebuilds the tag with SIGN_CMD and replaces the unsigned Windows
-# installer. The ordinary `build` workflow already runs every test on each push; this lane
-# only builds and packages.
+# installer. The macOS .pkg is signed, notarized and stapled HERE, with the DisplayXR org's
+# Developer ID secrets (scripts/macos_sign_notarize.sh): an unsigned provider .pkg is refused by
+# Gatekeeper and its dylibs by the runtime's hardened conversion host, so a tag whose macOS job
+# cannot sign fails instead of shipping one. The ordinary `build` workflow already runs every
+# test on each push; this lane only builds and packages.
 
 name: release
 
@@ -90,6 +94,51 @@ jobs:
             out/*.deb
           if-no-files-found: error
 
+  # Apple silicon only (the pinned ONNX Runtime is osx-arm64), deployment target 14.0 (what that
+  # ONNX Runtime needs). The org secrets enter the environment in one step only.
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version from tag
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Build + install tree
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DOPENCONV_BUILD_TESTS=OFF \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DOPENCONV_DOWNLOAD_DIR="${{ github.workspace }}/downloads"
+          cmake --build build
+          cmake --install build --prefix dist
+      - name: Import the signing identities into a temporary keychain
+        env:
+          MACOS_APP_CERT_P12: ${{ secrets.MACOS_APP_CERT_P12 }}
+          MACOS_APP_CERT_PASSWORD: ${{ secrets.MACOS_APP_CERT_PASSWORD }}
+          MACOS_INSTALLER_CERT_P12: ${{ secrets.MACOS_INSTALLER_CERT_P12 }}
+          MACOS_INSTALLER_CERT_PASSWORD: ${{ secrets.MACOS_INSTALLER_CERT_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          if ! MISSING=$(scripts/macos_sign_notarize.sh ci-secrets-check); then
+            echo "::error::signing secrets not available to this repository: $MISSING. A release .pkg must be signed and notarized."
+            exit 1
+          fi
+          scripts/macos_sign_notarize.sh ci-keychain-setup --env-out "$GITHUB_ENV"
+      - name: Package, sign, notarize, staple
+        run: bash scripts/package_macos.sh dist "$VERSION" out
+      # (package_macos.sh has already refused AppleDouble entries and a missing payload file.)
+      - name: Verify (Developer ID, notarized, stapled)
+        run: scripts/macos_sign_notarize.sh verify-pkg "out/DisplayXROpenConversion-$VERSION.pkg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-installer
+          path: out/DisplayXROpenConversion-*.pkg
+          if-no-files-found: error
+      - name: Tear down the keychain
+        if: always()
+        run: scripts/macos_sign_notarize.sh ci-keychain-teardown || true
+
   # The released .deb installs next to the released runtime .deb on every supported release.
   deb-install:
     name: deb-install (Ubuntu ${{ matrix.release }})
@@ -115,7 +164,7 @@ jobs:
             ./scripts/verify_deb_install_linux.sh out/*.deb runtime-deb/*.deb
 
   release:
-    needs: [windows, linux, deb-install]
+    needs: [windows, linux, deb-install, macos]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/download-artifact@v4

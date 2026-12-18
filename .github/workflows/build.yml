@@ -98,9 +98,10 @@ jobs:
       - name: Configure
         shell: bash
         # Ninja on Windows (single-config, MSVC from the developer environment); the default
-        # Makefiles elsewhere.
+        # Makefiles elsewhere. macOS: arm64 at deployment target 14.0, as the release .pkg.
         run: >
           cmake -S . -B build ${{ runner.os == 'Windows' && '-G Ninja' || '' }} -DCMAKE_BUILD_TYPE=Release -DOPENCONV_WERROR=ON
+          ${{ runner.os == 'macOS' && '-DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0' || '' }}
           -DOPENCONV_DOWNLOAD_DIR="${{ github.workspace }}/downloads" -DOPENCONV_TEST_MODELS_DIR="${{ github.workspace }}/models-cache"
 
       - name: Build
@@ -166,6 +167,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
           if (-not (Test-Path out\DisplayXROpenConversionSetup-0.0.0-ci.exe)) { throw "installer not produced" }
 
+      # The macOS .pkg exactly as the release lane builds it, minus the signing (no secrets on a
+      # PR): layout, manifest, export / load-path / arm64 guards, no AppleDouble entries (the
+      # script refuses each).
+      - name: Package (macOS, unsigned)
+        if: runner.os == 'macOS'
+        run: bash scripts/package_macos.sh dist 0.0.0-ci out
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: open-conversion-installer-macos-unsigned
+          path: out/DisplayXROpenConversion-0.0.0-ci.pkg
+          if-no-files-found: error
+
       # The unsigned CI installer, so a PR can be tried on a Windows box before a release (it writes
       # the ADR-054 allowlist row for its own DLL, which a hand-copied DLL would lack).
       - uses: actions/upload-artifact@v4
@@ -197,7 +211,9 @@ jobs:
         with:
           fetch-depth: 0 # git describe -> the package version
       - name: Script lint
-        run: shellcheck --severity=warning scripts/package_posix.sh scripts/package_deb.sh scripts/verify_deb_install_linux.sh
+        run: >
+          shellcheck --severity=warning scripts/package_posix.sh scripts/package_deb.sh scripts/verify_deb_install_linux.sh
+          scripts/package_macos.sh scripts/macos/preinstall scripts/macos/postinstall scripts/macos/uninstall.sh
       - name: Build
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"

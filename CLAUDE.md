@@ -92,7 +92,14 @@ re-upload of a model (exports are built from the official checkpoint by our own 
 - `scripts/package_posix.sh` — the per-user Linux tarball; `scripts/package_deb.sh` — the system-wide
   `.deb` (built on Ubuntu 22.04; payload in `/usr/lib/displayxr/plugins/open-conversion/`, manifest
   in the plug-in root; `Depends` floor `OPENCONV_MIN_RUNTIME_VERSION` in `CMakeLists.txt`);
-  `scripts/verify_deb_install_linux.sh` — its install check, root in a throwaway container only.
+  `scripts/verify_deb_install_linux.sh` — its install check, root in a throwaway container only;
+  `scripts/package_macos.sh` — the system-wide macOS `.pkg` (Apple silicon; payload in
+  `/Library/Application Support/DisplayXR/lib/displayxr/plugins/open-conversion/`, manifest in
+  `…/DisplayXR/DisplayProcessors/`; `scripts/macos/` = its preinstall (runtime floor), postinstall
+  (restart a RUNNING service only) and `uninstall.sh`); `scripts/macos_sign_notarize.sh` — a
+  verbatim copy of the runtime's signing script (never edit it here; re-copy it). The release
+  lane signs + notarizes the `.pkg` with the org's Developer ID secrets and fails a tag it cannot
+  sign.
 - `cmake/OnnxRuntime.cmake`, `cmake/OpenVINO.cmake` — the pinned archives and their SHA-256.
 - `tests/make_tiny_splat_model.py` — a synthetic splat model with the real I/O contract and its
   expected output (the splat CTests; needs `onnx`), plus a two-model pack (`tiny-full` stored as
